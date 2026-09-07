@@ -1,4 +1,16 @@
 #!/bin/bash
+# ╭──────────────────────────────────────────────────────────────────╮
+# │  ┌●───●───●───●───●───●───●───●───●───●───●───●───●───●───●───┐  │
+# │  │                                                            │  │
+# │  ●   ██╗  ██╗    ██╗    ██╗                                   ●  │
+# │  │   ██║  ██║    ██║    ██║           herbiewalker            │  │
+# │  │   ███████║    ██║ █╗ ██║──●──●──●──┐                       │  │
+# │  │   ██╔══██║    ██║███╗██║           │                       │  │
+# │  ●   ██║  ██║    ╚███╔███╔╝           ●───⏣  code · tools     ●  │
+# │  │   ╚═╝  ╚═╝     ╚══╝╚══╝                    homelab         │  │
+# │  │                                                            │  │
+# │  └●───●───●───●───●───●───●───●───●───●───●───●───●───●───●───┘  │
+# ╰──────────────────────────────────────────────────────────────────╯
 # Pre-create the Unraid share folders that the Immich stack bind-mounts.
 #
 # Run this ONCE on a fresh host, BEFORE the first `docker compose up`, so the
@@ -13,3 +25,5 @@ mkdir -p /mnt/user/appdata_immich/immich/{config,database/postgres,database/redi
 # volume in compose/immich.gpu.yml does), create that path too — and drop
 # `photos` from the line above.
 mkdir -p /mnt/user/immich/immich/photos
+
+# ⏣ HW ⏣ · code · tools · homelab · ⏣ HW ⏣
