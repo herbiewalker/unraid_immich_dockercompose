@@ -92,6 +92,23 @@ For a full backup before a big version jump (photos + appdata + compose, with th
 - **v4.0.0 logs a `plugin_name_uq` duplicate-key error** when it upgrades `immich-plugin-core` (2.0.1 → 2.0.2). It is a known upstream bug. After the bump to v4.0.1 the log shows the plugin upgraded and loaded with no error.
 - **Mobile apps** need to be v3 or v4 to talk to a v4 server.
 
+## Deferred changes (optional, do one at a time)
+
+Neither of these is urgent. Take the usual backup first (`immich-backup` plus a fresh `pg_dumpall`), and do each as its own change.
+
+**Postgres 18 → 19**
+- Optional in v4. Support for Postgres below 18 is planned for deprecation in v5, so 18 is not a problem until at least then.
+- Per Immich's v4 migration guide: stop the stack, swap the `database` image for `ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade`, start the stack. Afterward you can switch to the image without the `-upgrade` tag.
+- Before doing it, confirm what data directory the 19 image expects. This compose mounts the database at `/var/lib/postgresql/18/docker`, and the guide does not say whether that path changes.
+- It converts the data in place, so the way back is restoring from backup, not changing a tag.
+- Let v4.0.x run for a couple of weeks first.
+
+**Compose mount `/usr/src/app/upload` → `/data`**
+- Today the library is mounted at the legacy path and `IMMICH_MEDIA_LOCATION=/usr/src/app/upload` points the app at it. It works on v4.0.1.
+- Upstream's v4 example mounts `${UPLOAD_LOCATION}:/data` and does not mention `IMMICH_MEDIA_LOCATION`.
+- Not yet checked: how Immich handles the file paths stored in the database if the mount point changes. Read Immich's docs on changing the media location and test against a restored copy before touching the live system.
+- Reason to leave it alone for now: it only matters if a future release deprecates the variable.
+
 ## Hardening to-do
 - Set `DB_PASSWORD` to a strong, unique value — on an existing DB this is `ALTER USER ... WITH PASSWORD` **plus** the env var, in lockstep (see `env/immich.env.example`).
 - Immich has no built-in auth gate; consider binding port `2283` to a single trusted interface (LAN or VPN) instead of all (`<IP>:2283:2283`).
