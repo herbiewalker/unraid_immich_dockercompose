@@ -62,6 +62,8 @@ services:
       # Mount another folder location (as read only) of previous pictures from another network share. I will need to add the user/pass file to my unraid box. Techno Tim immich video for reference. 
       # /mnt/photos:/mnt/photos:ro
       - /etc/localtime:/etc/localtime:ro
+      # Server cache (recommended from Immich v4). Bind-mounted to appdata on the SSD pool.
+      - server-cache:/cache
     env_file:
       - .env
     ports:
@@ -200,6 +202,14 @@ volumes:
       type: none
       # Changeup the path for my unraid setup, this needs to be on the SSD or cache drive in unraid.
       device: /mnt/user/appdata_immich/immich/database/redis
+      o: bind
+
+  server-cache:
+    driver: local
+    driver_opts:
+      type: none
+      # Immich v4 server /cache. The path must exist before the volume is created (see scripts/pre-create-folders.sh).
+      device: /mnt/user/appdata_immich/immich/cache
       o: bind
 
 # ⏣ HW ⏣ · code · tools · homelab · ⏣ HW ⏣

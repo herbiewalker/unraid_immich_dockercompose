@@ -38,16 +38,16 @@ reference/
 > Local-only, never committed (see `.gitignore`): the real `.env`, `*-diagnostics-*.zip`
 > Unraid diagnostics snapshots, and `*.sql` DB dumps.
 
-## Live stack (verified 2026-09-05, all healthy)
+## Live stack (verified 2026-12-23, all healthy)
 
-- **Immich:** **v3.1.0** — server + machine-learning; ML uses the `-cuda` image with `runtime: nvidia`. CUDAExecutionProvider active in ML logs; GPU load observed during Smart Search / Facial Recognition jobs. Bumped from v2.7.5 same session — DB migrations ran cleanly, `AssetOcrSync` applied, geodata re-imported (~228k records in ~4s).
+- **Immich:** **v4.0.1** — server + machine-learning; ML uses the `-cuda` image with `runtime: nvidia`. Upgraded from v3.4.2 on 2026-12-23 (v4.0.0 first, then v4.0.1 the same day): migrations finished cleanly, the asset count was unchanged across the jump, and `immich-admin schema-check` reports no drift. The server also gets a `/cache` mount now (`server-cache` volume), which v4 recommends.
 - **Postgres:** **PG18** — `postgres:18-vectorchord0.5.3`, data at `/var/lib/postgresql/18/docker`, VectorChord 0.5.3 + pgvector 0.8.1. Already ahead of upstream's example (which still uses PG14).
 - **Redis:** `valkey:8-bookworm` (upstream v3.1.0 example uses `valkey:9`; ours keeps 8 for continuity — cache is ephemeral, no migration cost either way).
-- **GPU:** NVIDIA RTX 3060 Ti (driver 595.84 / CUDA 13.2), `nvidia-driver` plugin. GPU services need **`runtime: nvidia`** + the `deploy.reservations.devices` block.
+- **GPU:** NVIDIA RTX 3060 Ti (driver 620.73.04), `nvidia-driver` plugin. GPU services need **`runtime: nvidia`** + the `deploy.reservations.devices` block.
 
-> **`IMMICH_MEDIA_LOCATION` is required from v3.x on:** Immich moved the in-container media default from `/usr/src/app/upload` to `/data`. This compose still binds photos to the legacy path, so the `.env` sets `IMMICH_MEDIA_LOCATION=/usr/src/app/upload` as a compatibility shim (see the block in `env/immich.env.example` for the full rationale). Long-term fix is to migrate the compose mount to `/data` and drop the shim — kept as a separate, standalone change for safety.
+> **`IMMICH_MEDIA_LOCATION` is required from v3.x on, and is still set on v4:** Immich moved the in-container media default from `/usr/src/app/upload` to `/data`. This compose still binds photos to the legacy path, so the `.env` sets `IMMICH_MEDIA_LOCATION=/usr/src/app/upload` as a compatibility shim (see the block in `env/immich.env.example` for the full rationale). Long-term fix is to migrate the compose mount to `/data` and drop the shim — kept as a separate, standalone change for safety.
 
-> **First-boot gotcha (ML `-cuda` image, v2.7.5 only):** on the v2.x line, the CUDA ML container could come up `unhealthy` and refuse all connections (including its own `localhost:3003/ping`) for many minutes on first launch — a plain `docker restart immich_machine_learning` cleared it. **Not seen on v3.1.0** — the container came up healthy immediately after the version bump. If a future recreate stalls, restart before rebuilding.
+> **First-boot gotcha (ML `-cuda` image, v2.7.5 only):** on the v2.x line, the CUDA ML container could come up `unhealthy` and refuse all connections (including its own `localhost:3003/ping`) for many minutes on first launch — a plain `docker restart immich_machine_learning` cleared it. **Not seen on v3.1.0 or v4.0.x** — the container came up healthy after each version bump. If a future recreate stalls, restart before rebuilding.
 
 ## Storage layout (non-standard — read before changing paths)
 
@@ -57,8 +57,9 @@ reference/
 | Postgres DB | `/mnt/user/appdata_immich/immich/database/postgres` | `cache_immich` SSD (cache-only) |
 | Redis | `/mnt/user/appdata_immich/immich/database/redis` | `cache_immich` SSD |
 | ML model cache | `/mnt/user/appdata_immich/immich/config` | `cache_immich` SSD |
+| Server cache (v4) | `/mnt/user/appdata_immich/immich/cache` → container `/cache` | `cache_immich` SSD |
 
-> `IMMICH_MEDIA_LOCATION` / `UPLOAD_LOCATION` are intentionally **unset** — v2.7.5 defaults media to `/usr/src/app/upload`, which is where the existing library lives. The container's `/data` volume is empty and unused (do not "fix" it).
+> `UPLOAD_LOCATION` is intentionally **unset**, and `IMMICH_MEDIA_LOCATION=/usr/src/app/upload` is set in `.env` so the app reads the library where the compose file mounts it. The container's `/data` volume is empty and unused (do not "fix" it).
 
 ## Deploy / update runbook
 
@@ -77,14 +78,24 @@ Stack is deployed via the Unraid **Compose Manager** plugin (project dir
 ### Pre-create the share folders (fresh host only)
 Run `scripts/pre-create-folders.sh`, or the equivalent by hand:
 ```bash
-mkdir -p /mnt/user/appdata_immich/immich/{config,database/postgres,database/redis}
+mkdir -p /mnt/user/appdata_immich/immich/{config,cache,database/postgres,database/redis}
 mkdir -p /mnt/user/immich/immich/photos
 ```
+
+For a full backup before a big version jump (photos + appdata + compose, with the stack stopped for consistency), use the `immich-backup` script from [`unraid-scripts`](https://github.com/herbiewalker/unraid-scripts/tree/main/immich-backup). A fresh `pg_dumpall` taken while the stack is still running makes a good second copy.
+
+## Upgrade notes: v3.4.2 → v4.0.x (2026-12-23)
+
+- **Added the `/cache` mount** on `immich-server` (`server-cache` volume bound to `/mnt/user/appdata_immich/immich/cache`). Create the folder first, because bind volumes fail if the path doesn't exist.
+- **Postgres stayed on 18 + VectorChord 0.5.3.** The v4 migration guide recommends PG19 but it is optional, so that move is deferred as its own change.
+- **First boot of v4.0.0 logged a schema-drift warning** about the missing `geodata_places_pkey` while the place-name table was being re-imported. It was gone afterwards, and `immich-admin schema-check` reported no drift.
+- **v4.0.0 logs a `plugin_name_uq` duplicate-key error** when it upgrades `immich-plugin-core` (2.0.1 → 2.0.2). It is a known upstream bug. After the bump to v4.0.1 the log shows the plugin upgraded and loaded with no error.
+- **Mobile apps** need to be v3 or v4 to talk to a v4 server.
 
 ## Hardening to-do
 - Set `DB_PASSWORD` to a strong, unique value — on an existing DB this is `ALTER USER ... WITH PASSWORD` **plus** the env var, in lockstep (see `env/immich.env.example`).
 - Immich has no built-in auth gate; consider binding port `2283` to a single trusted interface (LAN or VPN) instead of all (`<IP>:2283:2283`).
-- `IMMICH_VERSION` is pinned to `v2.7.5` — bump deliberately after reading release notes + a DB backup.
+- `IMMICH_VERSION` is pinned (currently `v4.0.1`) — bump deliberately after reading release notes + a DB backup.
 
 ## References
 - Immich Unraid install: https://docs.immich.app/install/unraid

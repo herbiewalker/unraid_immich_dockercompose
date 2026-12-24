@@ -42,6 +42,8 @@ services:
       #mount another folder location (as read only) of previous pictures from another share. Techno Tim immich video for reference. 
       #/mnt/photos:/mnt/photos:ro
       - /etc/localtime:/etc/localtime:ro
+      # Server cache (recommended from Immich v4). Bind-mounted to appdata on the SSD pool.
+      - server-cache:/cache
     env_file:
       - .env
     ports:
@@ -157,6 +159,14 @@ volumes:
       type: none
       #changeup the path for my unraid setup with secondary cashe drives and zpool
       device: /mnt/user/appdata_immich/immich/database/redis
+      o: bind
+
+  server-cache:
+    driver: local
+    driver_opts:
+      type: none
+      # Immich v4 server /cache. The path must exist before the volume is created (see scripts/pre-create-folders.sh).
+      device: /mnt/user/appdata_immich/immich/cache
       o: bind
 
 # ⏣ HW ⏣ · code · tools · homelab · ⏣ HW ⏣
